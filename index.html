@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Конструктор управленческого учёта — налоговый модуль (демо)</title>
+<style>
+  :root{
+    --bg:#f2f4f8; --card:#fff; --ink:#1c2333; --muted:#6b7280; --line:#e5e8ef;
+    --accent:#2f6fed; --good:#0f9d58; --bad:#d93a2b; --warn:#e8a300;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;padding:14px;}
+  header{margin:0 0 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  header h1{font-size:19px;font-weight:700;}
+  header .sub{color:var(--muted);font-size:12.5px;flex:1;min-width:260px;}
+  .layout{display:grid;grid-template-columns:380px 1fr;gap:16px;align-items:start;}
+  @media(max-width:1000px){.layout{grid-template-columns:1fr;}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;}
+  .card h2{font-size:13.5px;font-weight:700;margin-bottom:8px;}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0;}
+  .row label{color:var(--muted);font-size:12.5px;flex:1;}
+  .row input,.row select{width:130px;text-align:right;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:13px;font-family:inherit;background:#fafbfd;}
+  .row select{text-align:left;}
+  .row input:focus,.row select:focus{outline:2px solid #cfe0ff;border-color:var(--accent);}
+  .btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer;font-weight:600;}
+  .btn:hover{background:#1c4fd8;}
+  .btn.mini{padding:4px 9px;font-size:12px;}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);}
+  .company-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;cursor:pointer;background:#fafbfd;}
+  .company-item:hover{border-color:var(--accent);}
+  .company-item.active{border-color:var(--accent);background:#f0f5ff;}
+  .company-item .nm{font-weight:600;font-size:13.5px;flex:1;}
+  .company-item .rg{font-size:11.5px;color:var(--muted);}
+  .company-item .op{font-size:11px;color:var(--muted);}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;}
+  .kpi .t{font-size:11px;color:var(--muted);margin-bottom:3px;}
+  .kpi .v{font-size:17px;font-weight:700;letter-spacing:-0.3px;}
+  .kpi .n{font-size:11px;color:var(--muted);margin-top:2px;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;}
+  th{color:var(--muted);font-weight:600;font-size:11.5px;}
+  td:first-child,th:first-child{text-align:left;}
+  tr.hl td{font-weight:700;background:#f0f9f4;}
+  tr.na td{color:#b6bcc8;}
+  tr.sub td{color:var(--muted);}
+  .tag{display:inline-block;font-size:10.5px;padding:2px 7px;border-radius:20px;background:#eef1f6;color:var(--muted);}
+  .tag.best{background:#e5f6ed;color:#0a7a45;}
+  .tag.worst{background:#fdeceb;color:#a02718;}
+  .tag.na{background:#f3f4f6;color:#9aa1af;}
+  .note{font-size:12px;color:var(--muted);margin-top:8px;}
+  .warn{background:#fff7e6;border:1px solid #f3ddb0;border-radius:10px;padding:9px 13px;font-size:12.5px;color:#7a5a00;margin:10px 0;}
+  .sep{border-top:1px dashed var(--line);margin:10px 0;}
+  .num{font-variant-numeric:tabular-nums;}
+  .empty{color:var(--muted);font-size:13px;padding:14px;text-align:center;}
+</style>
+</head>
+<body>
+<header>
+  <h1>Конструктор управленческого учёта</h1>
+  <div class="sub">Демо налогового модуля: справочник режимов РФ + компании. Демо носит учебный характер — ставки и пороги проверяйте в актуальной редакции НК РФ.</div>
+  <button class="btn" id="saveBtn">Сохранить</button>
+  <span class="tag" id="saveStatus">—</span>
+  <button class="btn ghost" id="refBtn" title="Справочник налоговых режимов">ℹ Справочник</button>
+  <button class="btn ghost" id="diskBtn" title="Диск: подключение и статус">☁ Диск</button>
+  <button class="btn ghost" id="reset">Сбросить демо</button>
+</header>
+
+<div class="layout">
+  <div>
+<div class="card">
+      <h2>Компании</h2>
+      <div id="companyList"></div>
+      <div class="sep"></div>
+      <div class="row"><label>Название</label><input id="newName" placeholder="Новая компания" style="text-align:left;width:160px"></div>
+      <div class="row"><label>ОПФ</label><select id="newKind"><option>ООО</option><option>ИП</option></select></div>
+      <div class="row"><label>Налоговый режим</label><select id="newRegime"></select></div>
+      <div class="row"><label>Категория товаров (НДС)</label><select id="newVat"><option value="std">Обычные — 22%</option><option value="reduced">Льготные — 10%</option><option value="zero">Экспорт — 0%</option></select></div>
+      <div class="row"><label>Отрасль</label><select id="newBranch"><option value="none">Обычная</option><option value="it">IT</option><option value="re">Радиоэлектроника</option><option value="agri">Сельхоз</option><option value="med">Медицина/образование</option><option value="tour">Туризм/гостиницы</option><option value="sk">Сколково/ОЭЗ/ТОР</option></select></div>
+      <div class="row"><label>Доля профильной выручки, %</label><input id="newShare" type="text" inputmode="decimal" step="1" min="0" max="100" value="100"></div>
+      <div style="margin-top:8px;text-align:right"><button class="btn mini" id="addCompany">+ Добавить</button></div>
+    </div>
+
+<div class="card">
+      <h2>Показатели периода (год)</h2>
+      <div class="row"><label>Доход, ₽</label><input id="rev" type="text" inputmode="decimal" step="1000" value="12 000 000"></div>
+      <div class="row"><label>Расходы, ₽</label><input id="exp" type="text" inputmode="decimal" step="1000" value="6 500 000"></div>
+      <div class="row"><label>ФЗП за год, ₽</label><input id="fot" type="text" inputmode="decimal" step="1000" value="2 400 000"></div>
+      <div class="row"><label>Сотрудников</label><input id="staff" type="text" inputmode="decimal" step="1" value="3"></div>
+      <div class="row"><label>ИП без работников</label><input id="solo" type="checkbox"></div>
+    </div>
+  </div>
+
+  <div>
+<div class="card" id="editCard" style="display:none">
+      <h2>Редактировать компанию</h2>
+      <div class="row"><label>Название</label><input id="editName" style="text-align:left"></div>
+      <div class="row"><label>ОПФ</label><select id="editKind"><option>ООО</option><option>ИП</option></select></div>
+      <div class="row"><label>Налоговый режим</label><select id="editRegime"></select><span class="tag" id="regimeSwitch"></span></div>
+      <div class="row"><label>Категория товаров (НДС)</label><select id="editVat"><option value="std">Обычные — 22%</option><option value="reduced">Льготные — 10%</option><option value="zero">Экспорт — 0%</option></select></div>
+      <div class="row"><label>Отрасль</label><select id="editBranch"><option value="none">Обычная</option><option value="it">IT</option><option value="re">Радиоэлектроника</option><option value="agri">Сельхоз</option><option value="med">Медицина/образование</option><option value="tour">Туризм/гостиницы</option><option value="sk">Сколково/ОЭЗ/ТОР</option></select></div>
+      <div class="row"><label>Доля профильной выручки, %</label><input id="editShare" type="text" inputmode="decimal" step="1" min="0" max="100"></div>
+      <div class="row"><label id="statusLabel">Статус</label><input id="editStatus" type="checkbox"></div>
+    </div>
+  <div id="detail"></div>
+  <div style="height:6px"></div>
+<div class="card">
+      <h2>Сравнение режимов для «<span id="cmpName"></span>»</h2>
+      <div style="overflow-x:auto" id="cmp"></div>
+      <div class="note" id="cmpNote"></div>
+    </div>
+  </div>
+</div>
+
+<div id="refModal" style="display:none;position:fixed;inset:0;background:rgba(15,20,35,.45);z-index:60;align-items:center;justify-content:center">
+  <div class="card" style="width:min(760px,94vw);margin:0;max-height:88vh;overflow:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">Справочник налоговых режимов</h2>
+      <button class="btn ghost mini" id="refClose">Закрыть</button>
+    </div>
+<div class="card">
+      <h2>Справочник режимов <span class="tag">редактируемый</span></h2>
+      <div id="regimes" style="max-height:60vh;overflow-y:auto"><div id="vatRef" style="padding:0 0 7px;border-bottom:1px dashed var(--line)">
+        <div style="font-weight:600;font-size:12.5px">НДС: ставки и условия применения</div>
+        <div class="note" style="margin:3px 0 6px">Общая ставка 22% (с 2026 г.). Льготная 10% — социально значимые товары по перечням Правительства: продовольствие первой необходимости, детские товары, книги и периодика, лекарства и медизделия; с 01.07.2026 из перечня исключены молокосодержащие продукты с заменителем молочного жира и спреды (ставка 22%). Нулевая 0% — экспорт, международные перевозки, отдельные внутренние авиарейсы; вычеты входного НДС сохраняются. УСН: освобождение при доходе до 20 млн ₽ (2026–2029; далее 15 млн и 10 млн); при превышении — спец. ставки 5% (до 272,5 млн) и 7% (до 490,5 млн) без вычетов либо общая ставка с вычетами. ЕСХН — освобождение до 60 млн ₽/год. ОСНО — освобождение при выручке до 2 млн ₽ за 3 мес (кроме подакцизных товаров).</div>
+        <div id="vatRows"></div><div id="regList"></div>
+        <div style="padding-top:7px"><div style="font-weight:600;font-size:12.5px">Отраслевые льготы (условия применения)</div>
+          <div class="note" style="margin:3px 0 6px">IT (аккредитация Минцифры): прибыль 5% до 2030 г., взносы 15% в пределах базы и 7,6% сверх; для аккредитации доля IT-выручки &gt;30% и штат от 7 чел., для льгот — 70%. Радиоэлектроника (реестр Минпромторга): прибыль 3%, взносы 7,6%, доля 70%. Сельхоз: 0% прибыли при доле 70%. Медицина/образование/соцобслуживание: 0% прибыли при лицензии, доле 90% и штате от 15. Туризм: НДС 0% для новых средств размещения. Сколково/ОЭЗ/ТОР: 0% прибыли, освобождение от НДС, льготные взносы. Льготная ставка применяется ко всей базе (демо-упрощение); региональные ставки УСН (например, 1% для IT) в демо не учтены.</div>
+          <div id="benRows"></div>
+        </div>
+      </div></div>
+      <div class="note">Ставки и пороги — данные, а не код. Обновлять налоги в конструкторе = обновить один файл справочника, у каждой записи можно задать дату вступления.</div>
+    </div>
+  </div>
+</div>
+
+<div id="diskModal" style="display:none;position:fixed;inset:0;background:rgba(15,20,35,.45);z-index:60;align-items:center;justify-content:center">
+  <div class="card" style="width:min(600px,94vw);margin:0;max-height:88vh;overflow:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">Диск: автосохранение данных</h2>
+      <button class="btn ghost mini" id="diskClose">Закрыть</button>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <div class="row" style="flex:2;min-width:260px"><label>OAuth-токен Диска</label><input id="diskToken" type="password" placeholder="вставьте токен — он не покидает этот браузер"></div>
+      <div class="row" style="flex:2;min-width:260px"><label>Путь к файлу данных</label><input id="diskPath" value="disk:/AI/Mini ERP/uchet_data.json"></div>
+    </div>
+    <div class="row"><label>Автосохранение при изменениях</label><input id="diskAuto" type="checkbox"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="diskConnect">Подключить</button>
+      <button class="btn" id="diskSave">Записать на Диск</button>
+      <button class="btn ghost" id="diskLoad">Загрузить с Диска</button>
+      <button class="btn ghost" id="diskResetPath">Сбросить путь</button>
+    </div>
+    <div class="note" id="diskStatus">не подключено</div>
+    <div class="sep"></div>
+    <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">Перенос данных (файл JSON)</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn ghost" id="exportBtn">Экспорт данных</button>
+      <button class="btn ghost" id="importBtn">Импорт данных</button>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+    </div>
+  </div>
+</div>
+
+<script>
+const K = {
+  fixedIP: 53658,        // фиксированные взносы ИП за год (данные)
+  surcharge1pct: 300000, // порог 1% с дохода ИП
+  insRate: 30,           // взносы с ФЗП, %
+  minWage: 22440,        // МРОТ (для АУСН: взнос ОПС 3% МРОТ)
+  usnLimit: 450000000,   // лимит УСН
+  ausnLimit: 60000000,   // лимит АУСН
+  npdLimit: 2400000,     // лимит НПД
+  psnLimit: 60000000,    // лимит ПСН
+  vat22: 22,             // общая ставка НДС (с 2026 г.)
+  vat10: 10,             // льготная ставка: социально значимые товары
+  usnRate5: 5, usnRate7: 7, // спец. ставки НДС на УСН (без вычетов)
+  usn5Limit: 272500000,  // 250 млн x коэф.-дефлятор 2026 (1,09)
+  usn7Limit: 490500000,  // 450 млн x 1,09
+  usnNdsThreshold: 20000000, // порог освобождения УСН (2026-2029)
+  esxnNdsThreshold: 60000000, // порог освобождения ЕСХН
+  osnoNdsFree: 2000000,  // порог ОСНО: выручка за 3 мес
+  ausnRegions: true,     // АУСН действует не во всех регионах
+  // отраслевые льготы (2026)
+  itProfit: 5,           // IT: налог на прибыль, %
+  reProfit: 3,           // радиоэлектроника: налог на прибыль, %
+  benefitShare: 70,      // мин. доля профильной выручки для льгот, %
+  medShare: 90,          // мед/образование: мин. доля, %
+  medStaff: 15,          // мед/образование: мин. штат
+  insCap: 2979000,       // предельная база взносов на сотрудника (2026)
+  itInsIn: 15, itInsOver: 7.6, // IT-тариф взносов: в пределах базы / сверх
+  reIns: 7.6,            // радиоэлектроника: тариф взносов
+  skIns: 15              // Сколково/ОЭЗ/ТОР: тариф взносов
+};
+
+const REGIMES = [
+  {id:'osno', name:'ОСНО', kinds:['ООО','ИП'], desc:'Налог на прибыль 25% (у ИП — НДФЛ 13–22% по шкале) + НДС по категории товаров (22/10/0%) + взносы 30% с ФЗП', params:[{k:'profitRate',l:'Прибыль, %',v:25}]},
+  {id:'usn6', name:'УСН «Доходы»', kinds:['ООО','ИП'], desc:'Ставка с дохода; налог уменьшается на взносы (до 50%, ИП без работников — до 100%)', params:[{k:'rate',l:'Ставка, %',v:6}]},
+  {id:'usn15', name:'УСН «Доходы − расходы»', kinds:['ООО','ИП'], desc:'Ставка с разницы; минимальный налог 1% с дохода; НДС при превышении порога', params:[{k:'rate',l:'Ставка, %',v:15},{k:'minTax',l:'Мин. налог, % дохода',v:1}]},
+  {id:'ausn_d', name:'АУСН 8% (доходы)', kinds:['ООО','ИП'], desc:'Автоматизированная УСН: лимит 60 млн ₽, до 5 сотрудников, авансы ежемесячно; взнос ОПС фиксированный', params:[{k:'rate',l:'Ставка, %',v:8}]},
+  {id:'ausn_dr', name:'АУСН 20% (доходы − расходы)', kinds:['ООО','ИП'], desc:'Лимит 60 млн ₽; НДС нет; взнос ОПС фиксированный', params:[{k:'rate',l:'Ставка, %',v:20}]},
+  {id:'npd', name:'НПД (самозанятость)', kinds:['ИП'], desc:'Только ИП/физлица, без сотрудников; лимит 2,4 млн ₽/год; НДС нет', params:[{k:'rate',l:'Ставка, %',v:6}]},
+  {id:'psn', name:'ПСН (патент)', kinds:['ИП'], desc:'Налог от потенциального дохода; до 15 сотрудников; лимит 60 млн ₽; совместим с УСН', params:[{k:'potIncome',l:'Потенциальный доход за период, ₽',v:1200000},{k:'rate',l:'Ставка, %',v:6}]},
+  {id:'esxn', name:'ЕСХН', kinds:['ООО','ИП'], desc:'Для сельхозпроизводителей; доходы минус расходы', params:[{k:'rate',l:'Ставка, %',v:6}]}
+];
+
+let S = {
+  companies:[
+    {id:1, name:'Ромашка', kind:'ООО', regime:'usn6', branch:'none'},
+    {id:2, name:'Василёк', kind:'ООО', regime:'usn15', branch:'none'},
+    {id:3, name:'Кустарь (ИП)', kind:'ИП', regime:'npd', branch:'none'}
+  ],
+  selected:1,
+  kp: {...K},
+  rates: {}
+};
+// инициализация ставок из справочника
+REGIMES.forEach(r=>{ S.rates[r.id]={}; (r.params||[]).forEach(p=>S.rates[r.id][p.k]=p.v); });
+
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString('ru-RU');
+const mn = n => (n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:2})+' млн ₽';
+const tn = n => (n/1e3).toLocaleString('ru-RU',{maximumFractionDigits:1})+' тыс ₽';
+const money = n => n>=1e6?mn(n):(n>=1e3?tn(n):fmt(n)+' ₽');
+const val = id => numVal($(id).value);
+// numVal: строку из поля -> число (убирает пробелы-разряды и запятые)
+const numVal = v => { v = String(v==null?'':v).replace(/[\s\u00A0]/g,'').replace(',','.'); const n = parseFloat(v); return isFinite(n)?n:0; };
+// sepNum: число -> строка с разрядами (неразрывный пробел), живое форматирование при вводе
+const sepNum = v => {
+  let t = String(v==null?'':v).replace(/[\s\u00A0]/g,'').replace(/,/g,'.').replace(/[^\d.-]/g,'');
+  if(t==='') return '';
+  const m = t.match(/^(-?)(\d*)(\.(\d*))?$/);
+  if(!m || (!m[2] && !m[4])) return '';
+  let digs = m[2].replace(/^0+(?=\d)/,'');
+  if(digs==='' && m[4]) digs = '0';
+  const grp = digs.replace(/\B(?=(\d{3})+(?!\d))/g,'\u00A0');
+  return m[1] + grp + (m[3] ? ',' + (m[4]||'0').slice(0,3) : '');
+};
+
+function P(id){ return S.rates[S.selected] ? S.rates[S.selected] : S.rates; }
+
+const STATUS_LBL = {it:'IT-аккредитация', re:'Реестр Минпромторга', med:'Лицензия', sk:'Статус резидента'};
+function benefitFor(co, p){
+  const res = {profitRate:null, insMod:null, vatOff:false, applied:[], blocked:[]};
+  if(!co) return res;
+  const share = numVal(co.share);
+  const staff = p ? (parseInt(p.staff)||0) : 0;
+  if(co.branch==='it'){
+    if(co.status && share>=S.kp.benefitShare){ res.profitRate=S.kp.itProfit; res.insMod={within:S.kp.itInsIn, over:S.kp.itInsOver};
+      res.applied.push('IT-льгота: прибыль '+S.kp.itProfit+'%, взносы '+S.kp.itInsIn+'/'+S.kp.itInsOver+'% (доля '+share+'% ≥ '+S.kp.benefitShare+'%)'); }
+    else res.blocked.push('IT-льгота: '+(co.status?'доля профильной выручки '+share+'% < '+S.kp.benefitShare+'%':'нет аккредитации Минцифры'));
+  } else if(co.branch==='re'){
+    if(co.status && share>=S.kp.benefitShare){ res.profitRate=S.kp.reProfit; res.insMod={within:S.kp.reIns, over:S.kp.reIns};
+      res.applied.push('Радиоэлектроника: прибыль '+S.kp.reProfit+'%, взносы 7,6% (доля '+share+'% ≥ '+S.kp.benefitShare+'%)'); }
+    else res.blocked.push('РЭ-льгота: '+(co.status?'доля профильной выручки '+share+'% < '+S.kp.benefitShare+'%':'нет включения в реестр Минпромторга'));
+  } else if(co.branch==='agri'){
+    if(share>=S.kp.benefitShare){ res.profitRate=0; res.applied.push('Сельхоз: 0% налога на прибыль (доля '+share+'% ≥ '+S.kp.benefitShare+'%)'); }
+    else res.blocked.push('Сельхоз-льгота: доля профильной выручки '+share+'% < '+S.kp.benefitShare+'%');
+  } else if(co.branch==='med'){
+    const why=[];
+    if(!co.status) why.push('нет лицензии');
+    if(share<S.kp.medShare) why.push('доля '+share+'% < '+S.kp.medShare+'%');
+    if(staff<S.kp.medStaff) why.push('штат '+staff+' < '+S.kp.medStaff);
+    if(why.length) res.blocked.push('Мед/образование: '+why.join(', '));
+    else { res.profitRate=0; res.applied.push('Медицина/образование: 0% налога на прибыль'); }
+  } else if(co.branch==='sk'){
+    if(co.status){ res.profitRate=0; res.insMod={within:S.kp.skIns, over:S.kp.skIns}; res.vatOff=true;
+      res.applied.push('Льготный статус: 0% прибыли, НДС нет, взносы '+S.kp.skIns+'%'); }
+    else res.blocked.push('Льготный статус (Сколково/ОЭЗ/ТОР) не подтверждён');
+  } else if(co.branch==='tour'){
+    res.vatZero=true; res.applied.push('Туризм: НДС 0% для новых средств размещения, вычеты сохраняются');
+  }
+  return res;
+}
+
+function vatOf(regimeId, p){
+  const c = S.companies.find(x=>x.id===S.selected);
+  if(c && c.branch==='sk' && c.status) return {status:'НДС нет (льготный статус)', nds:0,
+    note:'Сколково/ОЭЗ/ТОР: освобождение от НДС (демо-упрощение: без разделения операций)'};
+  let cat = c && c.vatCat ? c.vatCat : 'std';
+  if(c && c.branch==='tour') cat = 'zero';
+  const rOut = cat==='reduced' ? S.kp.vat10 : (cat==='zero' ? 0 : S.kp.vat22);
+  const rIn  = cat==='reduced' ? S.kp.vat10 : S.kp.vat22; // входящий НДС — по ставке закупки (упрощение)
+  const gross = p.rev*rOut/100, input = p.exp*rIn/100;
+  const tag = cat==='reduced' ? ' (льготная категория товара)' : (cat==='zero' ? ' (нулевая ставка)' : '');
+  if(regimeId==='npd') return {status:'НДС нет (НПД)', nds:0, note:'НПД не является плательщиком НДС'};
+  if(regimeId==='ausn_d'||regimeId==='ausn_dr') return {status:'НДС нет (АУСН)', nds:0, note:'АУСН освобождает от НДС'};
+  if(regimeId==='usn6'||regimeId==='usn15'){
+    if(p.rev <= S.kp.usnNdsThreshold) return {status:'освобождение от НДС', nds:0,
+      note:'доход не превышает порог '+money(S.kp.usnNdsThreshold)+' (ст. 145 НК)'};
+    const specRate = p.rev <= S.kp.usn5Limit ? S.kp.usnRate5 : S.kp.usnRate7;
+    const ndsSpec = p.rev*specRate/100;
+    const ndsGen = gross - input;
+    const useSpec = ndsSpec <= ndsGen;
+    return {status:'плательщик НДС', nds:useSpec?ndsSpec:ndsGen,
+      note:(useSpec?'спец. ставка '+specRate+'% без вычетов':'общая ставка с вычетами')+' (спец. '+money(ndsSpec)+' против общ. '+money(ndsGen)+')'+tag};
+  }
+  if(regimeId==='esxn'){
+    if(p.rev <= S.kp.esxnNdsThreshold) return {status:'освобождение от НДС', nds:0, note:'ЕСХН: порог освобождения 60 млн ₽/год'};
+    return {status:'плательщик НДС', nds:gross-input, note:'общая ставка с вычетами'+tag};
+  }
+  if(cat==='zero') return {status:'нулевая ставка', nds:-input,
+    note:'НДС с реализации 0%, входящий НДС '+money(input)+' к возмещению'};
+  if(p.rev/4 <= S.kp.osnoNdsFree) return {status:'возможно освобождение', nds:0,
+    note:'среднеквартальная выручка в границах ст. 145 (2 млн ₽ за 3 мес) — проверить факт по тройкам месяцев'};
+  return {status:'плательщик НДС', nds:gross-input, note:'общая ставка с вычетами'+tag};
+}
+
+function period(){
+  return {rev:val('rev'), exp:val('exp'), fot:val('fot'), staff:val('staff')|0, solo:$('solo').checked};
+}
+function kind(id){ const c=S.companies.find(c=>c.id===id); return c?c.kind:'ООО'; }
+function employees(p){ return p.solo?0:p.staff; }
+function insurance(p, k, co){
+  // взносы: с ФЗП (30% или отраслевой тариф) + ИП фиксированные и 1% с превышения
+  const e = employees(p);
+  const ben = co ? benefitFor(co, p) : {};
+  let v = 0;
+  if(ben.insMod){
+    const per = p.staff>0 ? p.fot/p.staff : p.fot;
+    v += Math.max(1,p.staff)*(Math.min(per,S.kp.insCap)*ben.insMod.within/100
+      + Math.max(0,per-S.kp.insCap)*ben.insMod.over/100);
+  } else if(k==='ООО' || e>0) v += p.fot*S.kp.insRate/100;
+  if(k==='ИП'){ v += S.kp.fixedIP;
+    if(p.rev > S.kp.surcharge1pct) v += (p.rev-S.kp.surcharge1pct)*0.01; }
+  return v;
+}
+function ausnInsurance(p){ return S.kp.minWage*0.03*12; }
+
+function calc(regimeId, p){
+  const r = REGIMES.find(r=>r.id===regimeId);
+  const k = kind(S.selected);
+  const co = S.companies.find(x=>x.id===S.selected);
+  const out = {id:regimeId, name:r.name, ok:true, reason:'', tax:0, vat:0, ins:0, total:0, net:0, lines:[]};
+  if(!r.kinds.includes(k)){ out.ok=false; out.reason='доступно только '+(r.kinds.includes('ООО')?'ООО/ИП':'ИП'); return out; }
+  const rate = S.rates[regimeId];
+  const e = employees(p);
+  const baseDiff = Math.max(0, p.rev - p.exp);
+
+  if(regimeId==='usn6' || regimeId==='npd'){
+    out.tax = p.rev*rate.rate/100;
+    if(regimeId==='npd'){ out.ins=0; out.ok = p.rev<=S.kp.npdLimit; out.reason = out.ok?'':'лимит 2,4 млн ₽/год'; if(e>0){out.ok=false;out.reason='НПД несовместим с наёмными работниками';} }
+    else {
+      out.ins = insurance(p,k,co);
+      const cap = (k==='ИП'&&e===0)?1:0.5;
+      out.reduction = Math.min(out.tax*cap, out.ins);
+      out.tax = Math.max(0, out.tax - out.reduction);
+    }
+  } else if(regimeId==='usn15'){
+    const t = baseDiff*rate.rate/100, minTax = p.rev*(rate.minTax||0)/100;
+    out.minTaxApplied = t < minTax;
+    out.tax = Math.max(t, minTax);
+    out.ins = insurance(p,k,co);
+    const cap = (k==='ИП'&&e===0)?1:0.5;
+    const red = Math.min(Math.max(0, t - minTax), out.ins*cap);
+    out.reduction = red; out.tax -= red;
+    out.ok = p.rev <= S.kp.usnLimit; out.reason = out.ok?'':'лимит УСН 450 млн ₽';
+  } else if(regimeId==='ausn_d' || regimeId==='ausn_dr'){
+    out.tax = (regimeId==='ausn_d'?p.rev:baseDiff)*rate.rate/100;
+    if(regimeId==='ausn_dr' && baseDiff<0){ out.tax=0; out.reason='убыток: налог 0'; }
+    out.ins = ausnInsurance(p);
+    out.ok = p.rev <= S.kp.ausnLimit && e<=5; out.reason = out.ok?(S.kp.ausnRegions?'':'проверьте регион'):'лимит 60 млн ₽ или >5 сотрудников';
+  } else if(regimeId==='osno'){
+    const ben = benefitFor(co, p);
+    out.benefit = ben;
+    out.tax = baseDiff*(ben.profitRate!=null?ben.profitRate:rate.profitRate)/100;
+    out.ins = insurance(p,k,co);
+  } else if(regimeId==='psn'){
+    out.ok = e<=15 && p.rev<=S.kp.psnLimit; out.reason = out.ok?'':'лимит 60 млн ₽ или >15 сотрудников';
+    out.tax = (rate.potIncome||0)*rate.rate/100;
+    out.ins = insurance(p,k,co);
+    // УСН 6% обязателен при ПСН — покажем минимальный налог УСН как страховой резерв
+    out.psnNote='Реально налог платится от потенциального дохода, а не от оборота — задайте его в справочнике';
+  } else if(regimeId==='esxn'){
+    out.ok = true; out.reason='только для сельхозпроизводителей';
+    out.tax = baseDiff*rate.rate/100;
+    out.ins = insurance(p,k,co);
+  }
+  const v = vatOf(regimeId, p);
+  out.vat = v.nds; out.vatStatus = v.status; out.vatNote = v.note || v.status;
+  out.total = out.tax + out.vat + out.ins;
+  // чистый результат после налогов (без учёта взносов как «зарплатного фонда»? взносы — нагрузка свыше ФЗП)
+  out.net = p.rev - p.exp - out.tax - out.vat;
+  return out;
+}
+
+function regimeOptions(kind){
+  const list = kind ? REGIMES.filter(r=>r.kinds.includes(kind)) : REGIMES;
+  return list.map(r=>`<option value="${r.id}">${r.name}</option>`).join('');
+}
+function syncEditRegime(){
+  const c = S.companies.find(x=>x.id===S.selected); if(!c) return;
+  const sel = $('editRegime');
+  if(sel.dataset.kind !== c.kind){
+    sel.dataset.kind = c.kind;
+    sel.innerHTML = regimeOptions(c.kind);
+  }
+  let switched = false;
+  const opts=[...sel.options];
+  if(!opts.length) return;
+  if(!opts.some(o=>o.value===c.regime)){
+    c.regime = opts[0].value;
+    switched = true;
+  }
+  if(c.regime) sel.value = c.regime;
+  $('regimeSwitch').textContent = switched ? 'режим заменён: прежний не применим к этой форме' : '';
+}
+function buildCompanies(){
+  if(!S.companies.length) S.selected=null;
+  $('newRegime').innerHTML = regimeOptions($('newKind').value);
+  $('companyList').innerHTML = S.companies.map(c=>{
+    const r = REGIMES.find(r=>r.id===c.regime);
+    return `<div class="company-item ${c.id===S.selected?'active':''}" data-id="${c.id}">
+      <span class="nm">${c.name}</span><span class="rg">${c.kind}</span><span class="op">${r?r.name:''}</span>
+      <button class="btn mini ghost" data-del="${c.id}">✕</button></div>`;
+  }).join('');
+  $('companyList').querySelectorAll('.company-item').forEach(el=>{
+    el.addEventListener('click', e=>{
+      if(e.target.dataset.del){
+        S.companies = S.companies.filter(c=>c.id!==+e.target.dataset.del);
+        if(S.selected===+e.target.dataset.del && S.companies.length) S.selected=S.companies[0].id;
+        buildCompanies(); recalc(); return;
+      }
+      S.selected = +el.dataset.id; buildCompanies(); recalc();
+    });
+  });
+}
+const VAT_ROWS = [
+  {k:'vat22', l:'Общая ставка, %'},
+  {k:'vat10', l:'Льготная ставка, %'},
+  {k:'usnRate5', l:'Спец. ставка УСН, %'},
+  {k:'usnRate7', l:'Спец. ставка УСН, % (свыше лимита)'},
+  {k:'usnNdsThreshold', l:'Порог освобождения УСН, ₽'},
+  {k:'usn5Limit', l:'Лимит ставки 5%, ₽'},
+  {k:'usn7Limit', l:'Лимит ставки 7%, ₽'},
+  {k:'esxnNdsThreshold', l:'Порог освобождения ЕСХН, ₽'},
+  {k:'osnoNdsFree', l:'Порог ОСНО за 3 мес, ₽'}
+];
+function buildRegimes(){
+  document.getElementById('vatRows').innerHTML = VAT_ROWS.map(x=>
+    `<div class="row"><label>${x.l}</label><input type="text" inputmode="decimal" step="any" class="vat" data-k="${x.k}" value="${S.kp[x.k]}"></div>`).join('');
+  document.getElementById('regimes').querySelectorAll('input.vat').forEach(inp=>{
+    inp.addEventListener('input',()=>{ inp.value=sepNum(inp.value); S.kp[inp.dataset.k]=numVal(inp.value); recalc(); });
+  });
+  const BEN_ROWS = [
+    {k:'itProfit', l:'IT: налог на прибыль, %'},
+    {k:'reProfit', l:'Радиоэлектроника: налог на прибыль, %'},
+    {k:'benefitShare', l:'Мин. доля профильной выручки, %'},
+    {k:'medShare', l:'Мед/образование: мин. доля, %'},
+    {k:'medStaff', l:'Мед/образование: мин. штат, чел.'},
+    {k:'insCap', l:'Предельная база взносов на сотрудника, ₽'},
+    {k:'itInsIn', l:'IT: тариф взносов в пределах базы, %'},
+    {k:'itInsOver', l:'IT: тариф взносов сверх базы, %'},
+    {k:'reIns', l:'Радиоэлектроника: тариф взносов, %'},
+    {k:'skIns', l:'Сколково/ОЭЗ/ТОР: тариф взносов, %'}
+  ];
+  document.getElementById('benRows').innerHTML = BEN_ROWS.map(x=>
+    `<div class="row"><label>${x.l}</label><input type="text" inputmode="decimal" step="any" class="ben" data-k="${x.k}" value="${S.kp[x.k]}"></div>`).join('');
+  document.getElementById('regimes').querySelectorAll('input.ben').forEach(inp=>{
+    inp.addEventListener('input',()=>{ inp.value=sepNum(inp.value); S.kp[inp.dataset.k]=numVal(inp.value); recalc(); });
+  });
+  document.getElementById('regList').innerHTML = REGIMES.map(r=>`
+    <div style="padding:7px 0;border-bottom:1px dashed var(--line)">
+      <div style="font-weight:600;font-size:12.5px">${r.name} <span class="tag">${r.kinds.join(' / ')}</span></div>
+      <div class="note" style="margin:3px 0 6px">${r.desc}</div>
+      ${(r.params||[]).map(p=>`<div class="row"><label>${p.l}</label><input type="text" inputmode="decimal" step="any" class="reg" data-r="${r.id}" data-k="${p.k}" value="${S.rates[r.id][p.k]}"></div>`).join('')}
+    </div>`).join('');
+  $('regimes').querySelectorAll('input.reg').forEach(inp=>{
+    inp.addEventListener('input',()=>{ inp.value=sepNum(inp.value); S.rates[inp.dataset.r][inp.dataset.k]=numVal(inp.value); recalc(); });
+  });
+  $('regimes').querySelectorAll('.kp-num').forEach(x=>{});
+}
+
+function recalc(){
+  const p = period();
+  const c = S.companies.find(c=>c.id===S.selected);
+  if(!c){ $('editCard').style.display='none';
+    $('detail').innerHTML='<div class="card"><div class="empty">Компаний нет. Добавьте слева — новая сразу станет активной</div></div>'; return; }
+  $('editCard').style.display='block';
+  if($('editName').value!==c.name) $('editName').value=c.name;
+  $('editKind').value=c.kind; syncEditRegime();
+  $('editVat').value=c.vatCat||'std';
+  $('editBranch').value=c.branch||'none';
+  $('editShare').value=sepNum(c.share||0);
+  $('editStatus').checked=!!c.status;
+  $('statusLabel').textContent = STATUS_LBL[c.branch] ? STATUS_LBL[c.branch]+' подтверждён' : 'Статус для льготы не требуется';
+  const R = calc(c.regime, p);
+
+  // KPI по выбранной компании
+  const k=[];
+  const kpi=(t,v,n)=>`<div class="kpi"><div class="t">${t}</div><div class="v num">${v}</div><div class="n">${n||''}</div></div>`;
+  k.push(kpi('Компания', c.name, c.kind+' · '+(REGIMES.find(r=>r.id===c.regime)||{}).name));
+  k.push(kpi('Налог', money(R.tax), R.minTaxApplied?'минимальный налог 1%':''));
+  k.push(kpi('НДС', money(R.vat||0), R.vatNote));
+  k.push(kpi('Взносы', money(R.ins), (c.kind==='ИП'?'фиксированные + 1%':'30% с ФЗП')+(R.reduction?' (учтено в налоге)':'')));
+  k.push(kpi('Всего нагрузка', money(R.total), (p.rev? (R.total/p.rev*100).toLocaleString('ru-RU',{maximumFractionDigits:1})+'% от дохода':'')));
+  k.push(kpi('Остаётся после налогов', money(R.net), 'доход − расходы − налоги'));
+  const ben = R.benefit || benefitFor(c, p);
+  const tags = ben.applied.map(a=>`<span class="tag best">${a}</span>`).join(' ')
+    + ben.blocked.map(b=>`<span class="tag worst">${b}</span>`).join(' ');
+  $('detail').innerHTML = `<div class="kpis">${k.join('')}</div>
+    <div class="card" style="margin-top:12px"><h2>Отраслевые льготы</h2>
+      ${tags ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${tags}</div>` : '<div class="note">Для отрасли «обычная» льгот нет</div>'}
+      ${ben.profitRate!=null?`<div class="note" style="margin-top:6px">Ставка налога на прибыль в этом расчёте: ${ben.profitRate}% (льготная). Применяется ко всей базе — без разделения на профильную и иную прибыль.</div>`:''}
+    </div>
+    ${!R.ok?`<div class="warn">⚠️ Режим недоступен или нарушен лимит: ${R.reason}</div>`:''}`;
+
+  // сравнение
+  $('cmpName').textContent = c.name;
+  const rows = REGIMES.map(r=>({r, res: calc(r.id, p)}));
+  const valid = rows.filter(x=>x.res.ok).map(x=>x.res.total);
+  const best = Math.min(...valid, Infinity);
+  const worst = Math.max(...valid, -Infinity);
+  let h = `<table><tr><th>Режим</th><th>Налог</th><th>НДС</th><th>Взносы</th><th>Итого нагрузка</th><th>От дохода</th></tr>`;
+  rows.forEach(({r,res})=>{
+    const share = p.rev? (res.total/p.rev*100):0;
+    const tagCls = !res.ok?'na':(res.total===best?'best':(valid.length>1&&res.total===worst?'worst':''));
+    const tag = !res.ok?`<span class="tag na">${res.reason}</span>`:(res.total===best?'<span class="tag best">выгоднее всего</span>':(valid.length>1&&res.total===worst?'<span class="tag worst">дороже всего</span>':''));
+    h+=`<tr class="${!res.ok?'na':(res.total===best?'hl':'')}">
+      <td>${r.name} ${tag}</td>
+      <td class="num">${money(res.tax)}</td>
+      <td class="num">${res.vat?money(res.vat):'—'}</td>
+      <td class="num">${money(res.ins)}</td>
+      <td class="num">${money(res.total)}</td>
+      <td class="num">${share.toLocaleString('ru-RU',{maximumFractionDigits:1})}%</td></tr>`;
+  });
+  h+='</table>';
+  $('cmp').innerHTML=h;
+  const b = rows.find(x=>x.res.ok&&x.res.total===best);
+  if(b && b.r.id!==c.regime){
+    $('cmpNote').innerHTML = `Для таких оборотов выгоднее всего <b>${b.r.name}</b>: экономия относительно текущего режима ≈ <b>${money(calc(c.regime,p).total-best)}</b> за период.`;
+  } else if(b) $('cmpNote').innerHTML = 'Текущий режим — самый выгодный из применимых при данных оборотах.';
+  saveState();
+}
+
+// сохранение состояния в браузере пользователя
+const STORE='uchet_ctor_v1';
+function saveState(){
+  try{
+    localStorage.setItem(STORE, JSON.stringify({
+      companies:S.companies, selected:S.selected, rates:S.rates, kp:S.kp,
+      period:{rev:val('rev'),exp:val('exp'),fot:val('fot'),staff:val('staff')|0,solo:document.getElementById('solo').checked}
+    }));
+    document.getElementById('saveStatus').textContent='Сохранено '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){ document.getElementById('saveStatus').textContent='Не удалось сохранить: '+e.message; }
+  // автосохранение на Диск (с задержкой ~3 с после последнего изменения)
+  try{
+    if(diskCfg().auto && diskToken()){
+      clearTimeout(diskTimer);
+      diskTimer=setTimeout(()=>{ diskSave(); }, 2500);
+    }
+  }catch(e){}
+}
+function loadState(){
+  try{
+    const raw=localStorage.getItem(STORE); if(!raw) return;
+    const d=JSON.parse(raw);
+    if(Array.isArray(d.companies)&&d.companies.length){ S.companies=d.companies; S.selected=d.selected||S.companies[0].id; }
+    if(d.rates) S.rates=d.rates;
+    if(d.kp) S.kp=Object.assign({},K,d.kp);
+    if(d.period){ $('rev').value=sepNum(d.period.rev); $('exp').value=sepNum(d.period.exp); $('fot').value=sepNum(d.period.fot); $('staff').value=String(d.period.staff||0); $('solo').checked=!!d.period.solo; }
+  }catch(e){}
+}
+
+// ===== Диск: подключение, автосохранение, чтение =====
+const DISK_API = 'https://cloud-api.yandex.net/v1';
+const TOKKEY = 'uchet_ctor_token', DKEY = 'uchet_ctor_disk';
+let diskTimer = null;
+const DISK_DEFAULT_PATH = 'disk:/AI/Mini ERP/uchet_data.json';
+function cleanDiskPath(v){
+  // невидимые символы (неразрывные/узкие пробелы, BOM) -> обычный пробел, обрезка краёв
+  return String(v||'').replace(/[\u00A0\u202F\u2000-\u200B\uFEFF]/g,' ').trim().replace(/[ ]{2,}/g,' ');
+}
+function diskPathProblem(p){
+  if(!p) return 'путь пуст';
+  if(/^\s*диск/i.test(p)) return 'в начале пути кириллическое «диск:» — схема должна быть латинская: disk:  (исправьте поле или нажмите «Сбросить путь»)';
+  if(!/^disk:/i.test(p)) return 'путь должен начинаться с латинского «disk:», сейчас начинается с «'+p.slice(0,24)+'»';
+  if(/[\u00A0\u202F\u2000-\u200B\uFEFF]/.test(p)) return 'в пути есть невидимый символ (скопирован с переносом строки/неразрывным пробелом) — нажмите «Сбросить путь»';
+  if(/[\\?*<>|"]/i.test(p)) return 'в пути есть запрещённый символ \ ? * < > | или "';
+  if(!p.slice(5).startsWith('/')) return 'после «disk:» должен идти «/»: disk:/папка/файл';
+  if(p.endsWith('/')) return 'путь заканчивается на «/» — укажите имя файла';
+  return null;
+}
+function diskToken(){ return (localStorage.getItem(TOKKEY)||'').trim(); }
+function diskCfg(){ try{ return JSON.parse(localStorage.getItem(DKEY)||'{}')||{}; }catch(e){ return {}; } }
+function diskStatus(t, err){
+  const el=$('diskStatus'); if(el){ el.textContent=t; el.style.color=err?'#a02718':''; }
+  const db=$('diskBtn');
+  if(db){
+    db.title = t.length>90 ? t.slice(0,87)+'…' : t;
+    if(!db.dataset.base) db.dataset.base='☁ Диск';
+    db.textContent = err ? '☁ Диск !' : db.dataset.base;
+  }
+}
+$('diskBtn').addEventListener('click', ()=>{ $('diskModal').style.display='flex'; });
+$('diskClose').addEventListener('click', ()=>{ $('diskModal').style.display='none'; });
+$('diskModal').addEventListener('click', (e)=>{ if(e.target && e.target.id==='diskModal') $('diskModal').style.display='none'; });
+$('refBtn').addEventListener('click', ()=>{ $('refModal').style.display='flex'; });
+$('refClose').addEventListener('click', ()=>{ $('refModal').style.display='none'; });
+$('refModal').addEventListener('click', (e)=>{ if(e.target && e.target.id==='refModal') $('refModal').style.display='none'; });
+
+function snapshotData(){ return {v:1, savedAt:new Date().toISOString(), kp:S.kp, rates:S.rates, companies:S.companies, selected:S.selected,
+  period:{rev:val('rev'), exp:val('exp'), fot:val('fot'), staff:parseInt(val('staff'))||0, solo:$('solo').checked}}; }
+function diskApply(d){
+  if(d.kp) S.kp=Object.assign({},K,d.kp);
+  if(d.rates) S.rates=d.rates;
+  if(Array.isArray(d.companies)&&d.companies.length){ S.companies=d.companies; S.selected=d.selected||S.companies[0].id; }
+  if(d.period){ $('rev').value=sepNum(d.period.rev); $('exp').value=sepNum(d.period.exp); $('fot').value=sepNum(d.period.fot); $('staff').value=String(d.period.staff||0); $('solo').checked=!!d.period.solo; }
+  saveState(); buildCompanies(); buildRegimes(); recalc();
+}
+function diskPath(){ return cleanDiskPath($('diskPath').value) || DISK_DEFAULT_PATH; }
+async function diskSave(){
+  const tok=diskToken(); if(!tok){ diskStatus('нет токена — вставьте его и нажмите «Подключить»', true); return; }
+  const path=diskPath();
+  const problem=diskPathProblem(path);
+  if(problem){ diskStatus('проверьте путь: '+problem, true); return; }
+  diskStatus('запись на Диск…');
+  try{
+    const r1=await fetch(DISK_API+'/disk/resources/upload?path='+encodeURIComponent(path)+'&overwrite=true', {headers:{Authorization:'OAuth '+tok}});
+    const j1=await r1.json();
+    if(!r1.ok) throw new Error((j1&&j1.message)||('HTTP '+r1.status));
+    const r2=await fetch(j1.href, {method:'PUT', body:JSON.stringify(snapshotData(),null,1)});
+    if(!r2.ok) throw new Error('запись файла: HTTP '+r2.status);
+    diskStatus('сохранено на Диск: '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+  }catch(e){ diskStatus('ошибка записи ['+(path||'')+']: '+e.message, true); }
+}
+async function diskLoad(){
+  const tok=diskToken(); if(!tok){ diskStatus('нет токена', true); return; }
+  const path=diskPath();
+  const problem=diskPathProblem(path);
+  if(problem){ diskStatus('проверьте путь: '+problem, true); return; }
+  diskStatus('чтение с Диска…');
+  try{
+    const r1=await fetch(DISK_API+'/disk/resources/download?path='+encodeURIComponent(path), {headers:{Authorization:'OAuth '+tok}});
+    const j1=await r1.json();
+    if(!r1.ok) throw new Error((j1&&j1.message)||('HTTP '+r1.status));
+    const r2=await fetch(j1.href);
+    if(!r2.ok) throw new Error('чтение файла: HTTP '+r2.status);
+    const d=JSON.parse(await r2.text());
+    diskApply(d);
+    diskStatus('загружено с Диска: '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+  }catch(e){ diskStatus('ошибка чтения ['+path+']: '+e.message, true); }
+}
+$('diskConnect').addEventListener('click', async()=>{
+  const tok=($('diskToken').value||'').trim();
+  if(!tok){ diskStatus('вставьте токен в поле', true); return; }
+  diskStatus('проверка токена…');
+  try{
+    const r=await fetch(DISK_API+'/disk/', {headers:{Authorization:'OAuth '+tok}});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error((j&&j.message)||('HTTP '+r.status));
+    localStorage.setItem(TOKKEY, tok);
+    $('diskToken').value='';
+    const cfg=diskCfg(); cfg.path=diskPath(); cfg.auto=$('diskAuto').checked; localStorage.setItem(DKEY, JSON.stringify(cfg)); // путь уже почищен
+    diskStatus('подключено: '+(j.user&&j.user.display_name || 'аккаунт')+' · автосохранение '+($('diskAuto').checked?'вкл':'выкл'));
+  }catch(e){ diskStatus('не подключено: '+e.message, true); }
+});
+$('diskSave').addEventListener('click', ()=>diskSave());
+$('diskResetPath').addEventListener('click', ()=>{
+  $('diskPath').value=DISK_DEFAULT_PATH;
+  const cfg=diskCfg(); cfg.path=DISK_DEFAULT_PATH; localStorage.setItem(DKEY, JSON.stringify(cfg));
+  diskStatus('путь восстановлен: '+DISK_DEFAULT_PATH);
+});
+$('diskLoad').addEventListener('click', ()=>diskLoad());
+$('diskAuto').addEventListener('change', ()=>{
+  const cfg=diskCfg(); cfg.auto=$('diskAuto').checked; localStorage.setItem(DKEY, JSON.stringify(cfg));
+  diskStatus($('diskAuto').checked ? 'автосохранение включено (запись через ~3 c после изменений)' : 'автосохранение выключено');
+});
+
+// экспорт/импорт данных (снимок JSON для папки на Диске)
+$('exportBtn').addEventListener('click',()=>{
+  const data={v:1, savedAt:new Date().toISOString(), kp:S.kp, rates:S.rates, companies:S.companies, selected:S.selected,
+    period:{rev:val('rev'), exp:val('exp'), fot:val('fot'), staff:parseInt(val('staff'))||0, solo:$('solo').checked}};
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='uchet_data_'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+  $('saveStatus').textContent='данные выгружены в файл';
+});
+$('importBtn').addEventListener('click',()=>$('importFile').click());
+$('importFile').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{ try{
+    const d=JSON.parse(rd.result);
+    if(d.kp) S.kp=Object.assign({},K,d.kp);
+    if(d.rates) S.rates=d.rates;
+    if(Array.isArray(d.companies)&&d.companies.length){ S.companies=d.companies; S.selected=d.selected||S.companies[0].id; }
+    if(d.period){ $('rev').value=sepNum(d.period.rev); $('exp').value=sepNum(d.period.exp); $('fot').value=sepNum(d.period.fot); $('staff').value=String(d.period.staff||0); $('solo').checked=!!d.period.solo; }
+    saveState(); buildCompanies(); buildRegimes(); recalc();
+    $('saveStatus').textContent='данные загружены из файла';
+  }catch(err){ $('saveStatus').textContent='ошибка: файл не читается'; } };
+  rd.readAsText(f);
+});
+
+// события
+['rev','exp','fot','staff'].forEach(id=>$(id).addEventListener('input',()=>{ $(id).value=sepNum($(id).value); recalc(); }));
+$('solo').addEventListener('input',recalc);
+$('saveBtn').addEventListener('click',()=>{ saveState(); if(diskToken()) diskSave(); });
+$('editName').addEventListener('input',()=>{ const c=S.companies.find(x=>x.id===S.selected); if(!c) return; c.name=$('editName').value.trim()||'Без названия'; buildCompanies(); recalc(); });
+$('editKind').addEventListener('change',()=>{ const c=S.companies.find(x=>x.id===S.selected); if(!c) return; c.kind=$('editKind').value; recalc(); });
+$('editRegime').addEventListener('change',()=>{ const c=S.companies.find(x=>x.id===S.selected); if(!c) return; c.regime=$('editRegime').value; $('regimeSwitch').textContent=''; recalc(); });
+$('editVat').addEventListener('change',()=>{ const c=S.companies.find(x=>x.id===S.selected); if(!c) return; c.vatCat=$('editVat').value; recalc(); });
+$('editBranch').addEventListener('change',()=>{ const c=S.companies.find(x=>x.id===S.selected); if(!c) return; c.branch=$('editBranch').value; saveState(); recalc(); });
+$('editShare').addEventListener('input',()=>{ const c=S.companies.find(x=>x.id===S.selected); if(!c) return; $('editShare').value=sepNum($('editShare').value); c.share=numVal($('editShare').value); recalc(); });
+$('editStatus').addEventListener('change',()=>{ const c=S.companies.find(x=>x.id===S.selected); if(!c) return; c.status=$('editStatus').checked; saveState(); recalc(); });
+$('newKind').addEventListener('change',()=>{ $('newRegime').innerHTML=regimeOptions($('newKind').value); });
+$('addCompany').addEventListener('click',()=>{
+  const nm = $('newName').value.trim(); if(!nm) return;
+  const nc={id:Date.now(), name:nm, kind:$('newKind').value, regime:$('newRegime').value, vatCat:$('newVat').value,
+    branch:$('newBranch').value, share:numVal($('newShare').value), status:false};
+  S.companies.push(nc); S.selected=nc.id;
+  $('newName').value=''; buildCompanies(); recalc();
+});
+$('reset').addEventListener('click',()=>{ try{localStorage.removeItem(STORE);}catch(e){} location.reload(); });
+
+// восстановление настроек Диска
+(function(){
+  const cfg=diskCfg();
+  if(cfg.path) $('diskPath').value=cfg.path;
+  $('diskAuto').checked=!!cfg.auto;
+  if(diskToken()) diskStatus('подключено · автосохранение '+(cfg.auto?'вкл':'выкл'));
+})();
+loadState(); buildCompanies(); buildRegimes(); recalc();
+</script>
+</body>
+</html>
